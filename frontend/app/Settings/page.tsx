@@ -2,13 +2,13 @@
 // app/Settings/page.tsx
 //
 // Non-technical:
-// This page groups account information and basic accessibility preferences in
-// one simple place so the customer and producer dashboards can both use it.
+// This page keeps account controls and accessibility choices in one place.
+// It stays simple: account basics, reset password, language, and light/dark mode.
 //
 // Technical:
 // - Reads the logged-in user from AuthContext
 // - Saves accessibility preferences to localStorage
-// - Keeps the UI simple instead of spreading settings across multiple pages
+// - Removes the extra display-name concept to keep identity simpler
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -18,7 +18,7 @@ import { Navbar, Footer } from '../components/NavbarFooter';
 
 type AccessibilitySettings = {
   language: string;
-  colorTheme: 'classic' | 'forest' | 'ocean' | 'high-contrast';
+  colorMode: 'light' | 'dark';
 };
 
 const SETTINGS_KEY = 'glh_accessibility_settings';
@@ -28,12 +28,11 @@ export default function SettingsPage() {
   const router = useRouter();
   const [settings, setSettings] = useState<AccessibilitySettings>({
     language: 'English',
-    colorTheme: 'classic',
+    colorMode: 'light',
   });
   const [savedMessage, setSavedMessage] = useState('');
 
-  // This page belongs to the currently logged-in account.
-  // If there is no account, we redirect back to login.
+  // This page belongs to the current logged-in account.
   useEffect(() => {
     if (!loading && !user) {
       router.replace('/AuthPage');
@@ -52,7 +51,7 @@ export default function SettingsPage() {
     }
   }, []);
 
-  // Save changes locally so both dashboards can reuse the same preferences.
+  // Save changes locally so both dashboards can use the same preferences.
   const updateSettings = (updates: Partial<AccessibilitySettings>) => {
     const next = { ...settings, ...updates };
     setSettings(next);
@@ -75,13 +74,9 @@ export default function SettingsPage() {
   }
 
   const previewClass =
-    settings.colorTheme === 'forest'
-      ? 'bg-[#4c8435] text-white'
-      : settings.colorTheme === 'ocean'
-      ? 'bg-[#5da9e9] text-black'
-      : settings.colorTheme === 'high-contrast'
+    settings.colorMode === 'dark'
       ? 'bg-black text-white border-white'
-      : 'bg-[#d1e2a5] text-black';
+      : 'bg-white text-black border-black';
 
   return (
     <main className="min-h-screen bg-[#8fd14f] flex flex-col">
@@ -93,7 +88,7 @@ export default function SettingsPage() {
             <div>
               <h1 className="text-5xl font-black text-black">Settings</h1>
               <p className="font-bold text-black/70 mt-2">
-                One settings page for the same logged-in account across customer and producer views.
+                One simple settings page for the same logged-in account across customer and producer views.
               </p>
             </div>
             <div className="flex gap-3 flex-wrap">
@@ -117,16 +112,23 @@ export default function SettingsPage() {
                   <p className="text-2xl font-black">{user.username}</p>
                 </div>
                 <div>
-                  <p className="text-sm font-black uppercase">Display Name</p>
-                  <p className="text-2xl font-black">{user.name || user.username}</p>
-                </div>
-                <div>
                   <p className="text-sm font-black uppercase">Role</p>
                   <p className="text-2xl font-black capitalize">{user.role}</p>
                 </div>
                 <div>
                   <p className="text-sm font-black uppercase">Loyalty Points</p>
                   <p className="text-2xl font-black">{user.loyalty_points ?? 0}</p>
+                </div>
+
+                {/* Reset password stays simple by reusing the existing forgot-password flow. */}
+                <div className="pt-4 border-t-4 border-black/10">
+                  <p className="text-sm font-black uppercase mb-2">Reset Password</p>
+                  <p className="font-bold text-black/70 mb-4">
+                    Use the password reset page to send a reset link to your account email.
+                  </p>
+                  <Link href="/ForgotPassword" className="inline-block bg-[#ff5e3a] border-4 border-black px-6 py-3 rounded-full font-black text-black hover:bg-white transition-all">
+                    Reset Password
+                  </Link>
                 </div>
               </div>
             </section>
@@ -148,28 +150,27 @@ export default function SettingsPage() {
                     <option>Welsh</option>
                   </select>
                   <p className="text-xs font-bold text-black/60 mt-2">
-                    // The language preference is saved now so translated screens can use it later.
+                    // The language preference is saved now so translated screens can reuse it later.
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-black uppercase text-black mb-2">Color Change</label>
                   <select
-                    value={settings.colorTheme}
-                    onChange={(e) => updateSettings({ colorTheme: e.target.value as AccessibilitySettings['colorTheme'] })}
+                    value={settings.colorMode}
+                    onChange={(e) => updateSettings({ colorMode: e.target.value as AccessibilitySettings['colorMode'] })}
                     className="w-full border-4 border-black rounded-2xl px-4 py-3 font-black text-black bg-[#fffdf7]"
                   >
-                    <option value="classic">Classic</option>
-                    <option value="forest">Forest</option>
-                    <option value="ocean">Ocean</option>
-                    <option value="high-contrast">High Contrast</option>
+                    <option value="light">Light Mode</option>
+                    <option value="dark">Dark Mode</option>
                   </select>
                 </div>
 
                 <div className={`border-4 rounded-3xl p-5 ${previewClass}`}>
                   <p className="text-sm font-black uppercase">Preview</p>
-                  <p className="text-2xl font-black mt-2">This is how your selected color mode feels.</p>
+                  <p className="text-2xl font-black mt-2">This is how your selected mode feels.</p>
                   <p className="font-bold mt-2 opacity-80">Language: {settings.language}</p>
+                  <p className="font-bold opacity-80">Mode: {settings.colorMode === 'dark' ? 'Dark Mode' : 'Light Mode'}</p>
                 </div>
 
                 {savedMessage && (

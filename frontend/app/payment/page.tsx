@@ -121,20 +121,10 @@ export default function PaymentPage() {
   };
 
   const handlePay = async () => {
-    if (cardNumber.replace(/\s/g, '').length !== 16) {
-      setError('Please enter a valid 16-digit card number.');
-      return;
-    }
-    if (!expiry.match(/^\d{2}\/\d{2}$/)) {
-      setError('Please enter expiry as MM/YY (e.g. 03/28).');
-      return;
-    }
-    if (cvv.length < 3) {
-      setError('Please enter a valid 3 or 4 digit CVV.');
-      return;
-    }
-    if (!cardName.trim()) {
-      setError('Please enter the name as it appears on your card.');
+    // This prototype should not block checkout over strict card formatting.
+    // As long as the customer entered something in each field, we let the order flow continue.
+    if (!cardNumber.trim() || !expiry.trim() || !cvv.trim() || !cardName.trim()) {
+      setError('Please complete all payment fields before continuing.');
       return;
     }
 

@@ -20,26 +20,42 @@ export default function Register() {
     e.preventDefault();
     setStatus({ message: '', isError: false });
 
-    // Client-side check: passwords must match before sending to server
+    // Client-side check: passwords must match before sending to server.
     if (formData.password !== formData.repeatPassword) {
-      setStatus({ message: '❌ Passwords do not match!', isError: true }); return;
+      setStatus({ message: '❌ Passwords do not match!', isError: true });
+      return;
     }
 
     try {
-      const res    = await fetch('http://localhost/api/register.php', {
-        method:  'POST',
+      const res = await fetch('http://localhost/api/register.php', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ name: formData.name, surname: formData.surname, username: formData.username, password: formData.password, email: formData.email }),
+        body: JSON.stringify({
+          name: formData.name,
+          surname: formData.surname,
+          username: formData.username,
+          password: formData.password,
+          email: formData.email,
+        }),
       });
       const result = await res.json();
+
       if (result.success) {
         setStatus({ message: '✅ Account Created Successfully!', isError: false });
         setFormData({ name: '', surname: '', username: '', password: '', repeatPassword: '', email: '' });
+        return;
+      }
+
+      // Duplicate-account errors should read like a normal human message,
+      // not like a server/XAMPP failure.
+      const rawError = String(result.error || '').toLowerCase();
+      if (rawError.includes('already') || rawError.includes('taken') || rawError.includes('duplicate')) {
+        setStatus({ message: '❌ Account already exists.', isError: true });
       } else {
-        setStatus({ message: `❌ ${result.error}`, isError: true });
+        setStatus({ message: `❌ ${result.error || 'Could not create account.'}`, isError: true });
       }
     } catch {
-      setStatus({ message: '❌ Connection failed. Check XAMPP/Apache.', isError: true });
+      setStatus({ message: '❌ Could not connect to the server. Check XAMPP/Apache.', isError: true });
     }
   };
 
