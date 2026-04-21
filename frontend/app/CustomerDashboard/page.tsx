@@ -66,6 +66,10 @@ export default function CustomerDashboard() {
       .finally(() => setLoadingOrders(false));
   }, [user?.id]);
 
+  // The dashboard should greet the same account identifier the user logged in with.
+  // Username is the safest visible label because it is always tied to the login identity.
+  const welcomeLabel = user?.username?.trim() || user?.name?.trim() || 'Customer';
+
   // Clears state + localStorage then redirects. replace() blocks the Back button.
   const handleLogout = () => {
     logout();
@@ -98,8 +102,8 @@ export default function CustomerDashboard() {
 
           <h1 className="text-6xl font-black text-black tracking-tight">
             Welcome{' '}
-            <span className="text-white underline decoration-black italic">
-              {user.name || user.username}
+            <span className="text-black underline decoration-black italic">
+              {welcomeLabel}
             </span>
           </h1>
 
@@ -115,14 +119,21 @@ export default function CustomerDashboard() {
 
             <Link
               href="/Offers"
-              className="bg-[#ffb238] border-4 border-black px-12 py-3 rounded-full font-black text-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-white transition-all"
+              className="bg-[#ffb238] border-4 border-black px-12 py-3 rounded-full font-black text-2xl text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-white transition-all"
             >
               Offers
             </Link>
 
-            <div className="bg-[#d1e2a5] border-4 border-black px-6 py-3 rounded-full font-black text-2xl flex items-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+            <Link
+              href="/Settings"
+              className="bg-white border-4 border-black px-8 py-3 rounded-full font-black text-2xl text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-[#d1e2a5] transition-all"
+            >
+              Settings
+            </Link>
+
+            <div className="bg-[#d1e2a5] border-4 border-black px-6 py-3 rounded-full font-black text-2xl text-black flex items-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
               Loyalty points:{' '}
-              <span className="bg-white border-2 border-black px-3 rounded-full">{loyaltyPoints}</span>
+              <span className="bg-white border-2 border-black px-3 rounded-full text-black">{loyaltyPoints}</span>
             </div>
 
             {/* Log Out button — clears the session and sends the user back to login */}

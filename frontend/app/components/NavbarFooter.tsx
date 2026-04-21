@@ -106,45 +106,36 @@ function NavButton({ children, href }: { children: React.ReactNode; href: string
 // ─── Footer ───────────────────────────────────────────────────────────────────
 export function Footer() {
   return (
-    <footer className="relative bg-[#a5b467] pt-20 pb-12 px-10 mt-20 overflow-visible">
+    <footer className="relative bg-[#a5b467] pt-24 pb-12 px-10 mt-16 overflow-visible">
 
-      {/* Footer overlap fix:
-          the wave still decorates the join between page and footer,
-          but it now sits lower so it stops covering the last content rows. */}
-      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[58%] pointer-events-none">
-        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-20 text-[#a5b467] fill-current transform scale-y-105 origin-top">
+      {/* Original footer design restored, but the wave sits slightly lower
+          so it keeps the original look without covering page content. */}
+      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[60%] pointer-events-none">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-24 text-[#a5b467] fill-current transform scale-y-105 origin-top">
           <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" transform="scale(1, -1) translate(0, -120)" />
         </svg>
       </div>
 
       <div className="max-w-7xl mx-auto relative z-10 md:pl-40">
         <div className="flex flex-col md:flex-row justify-end items-end gap-16 md:gap-24">
-
-          {/* Butterfly illustration + navigation links
-              Issue #24: butterfly pushed further left with explicit margin */}
-          <div className="flex items-end gap-10">
-            <div className="relative w-60 h-60 shrink-0 -ml-8">
+          <div className="flex items-end gap-8">
+            <div className="relative w-40 h-40 shrink-0">
               <Image src="/flyman.png" alt="Butterflies" fill className="object-contain" unoptimized />
             </div>
-            <div className="flex flex-row items-center gap-12 mb-8">
-              <Link href="/legal"    className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Legal & Regulatory</Link>
-              <Link href="/location" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Location</Link>
+            <div className="flex flex-row items-center gap-6 mb-8">
+              <Link href="/legal" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Legal & Regulatory</Link>
+              <Link href="/shop-page" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Product Detail Pages</Link>
             </div>
           </div>
 
-          {/* Social media icons + peony decoration
-              Issue #23: each icon now wraps an <a> linking to the platform
-              Issue #24: peony pushed to the corner with extra negative margin */}
           <div className="flex items-center gap-6 relative shrink-0">
             <div className="flex gap-4 mb-6 relative z-20">
-              {/* Replace hrefs below with your actual GLH social media profile URLs */}
-              <SocialIcon src="/linkedin-icon.png" alt="LinkedIn"   href="https://www.linkedin.com" />
-              <SocialIcon src="/x-icon.png"        alt="X (Twitter)" href="https://www.x.com" />
-              <SocialIcon src="/youtube-icon.png"  alt="YouTube"    href="https://www.youtube.com" />
-              <SocialIcon src="/facebook-icon.png" alt="Facebook"   href="https://www.facebook.com" />
+              <SocialIcon src="/linkedin-icon.png" alt="LinkedIn" href="https://www.linkedin.com" />
+              <SocialIcon src="/x-icon.png" alt="X (Twitter)" href="https://www.x.com" />
+              <SocialIcon src="/youtube-icon.png" alt="YouTube" href="https://www.youtube.com" />
+              <SocialIcon src="/facebook-icon.png" alt="Facebook" href="https://www.facebook.com" />
             </div>
-            {/* Issue #24: pushed further into corner with larger negative margins */}
-            <div className="relative w-72 h-72 -mb-20 -mr-20 z-10">
+            <div className="relative w-72 h-72 -mb-16 -mr-16 z-10">
               <Image src="/peonyflower.png" alt="Peony Flower" fill className="object-contain" unoptimized />
             </div>
           </div>

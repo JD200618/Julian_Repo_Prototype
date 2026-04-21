@@ -6,11 +6,10 @@
 // and the app sends the full basket to the backend in one request.
 //
 // Technical:
-// - We now submit the WHOLE basket together instead of one request per item.
-// - That lets orders.php validate stock correctly before writing anything.
-// - Loyalty points are now based on the full order total:
-//   every full £10 spent earns 10 points.
-// - The success screen shows the REAL points returned by the backend.
+// - We submit the whole basket together so the backend can validate stock safely.
+// - We resolve stale cart item IDs before payment, which prevents
+//   "Invalid Order Data" when older local product records are still hanging around.
+// - Loyalty points are calculated by the backend from the full basket total.
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -24,6 +23,12 @@ type CheckoutOptions = {
   orderType: 'Online' | 'Delivery' | 'Pickup';
   scheduledDate: string;
   scheduledTime: string;
+};
+
+type ProductLookupRow = {
+  id: number;
+  name: string;
+  producer?: string;
 };
 
 export default function PaymentPage() {
@@ -71,6 +76,50 @@ export default function PaymentPage() {
     return digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
   };
 
+  // Converts either dbId or id into a usable numeric product id.
+  // Older local records sometimes stored custom ids like PRD-XXXXXX instead of DB ids.
+  const parseProductId = (value: unknown): number | null => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+
+  // Loads the latest public products so stale cart items can be re-linked to the database.
+  const loadCurrentProducts = async (): Promise<ProductLookupRow[]> => {
+    const response = await fetch('http://localhost/api/products.php', { cache: 'no-store' });
+    const data = await response.json();
+    return Array.isArray(data.products) ? data.products : [];
+  };
+
+  // Builds the basket payload expected by orders.php.
+  // If a product id is stale, we try to recover it by matching the live product list.
+  const buildOrderItems = async () => {
+    const needsLookup = cart.some(item => !parseProductId(item.dbId) && !parseProductId(item.id));
+    const liveProducts = needsLookup ? await loadCurrentProducts() : [];
+
+    return cart.map(item => {
+      let productId = parseProductId(item.dbId) ?? parseProductId(item.id);
+
+      if (!productId) {
+        const matched = liveProducts.find(product => {
+          const sameName = product.name === item.name;
+          const sameProducer = !item.producer || !product.producer || product.producer === item.producer;
+          return sameName && sameProducer;
+        });
+        productId = parseProductId(matched?.id);
+      }
+
+      if (!productId) {
+        throw new Error(`"${item.name}" is missing a valid product record. Please remove it from the basket and add it again.`);
+      }
+
+      return {
+        product_id: productId,
+        quantity: item.cartQty,
+        amount: `${item.cartQty}x ${item.grams || item.name}`,
+      };
+    });
+  };
+
   const handlePay = async () => {
     if (cardNumber.replace(/\s/g, '').length !== 16) {
       setError('Please enter a valid 16-digit card number.');
@@ -97,6 +146,8 @@ export default function PaymentPage() {
         ? `${checkoutOptions.scheduledDate} ${checkoutOptions.scheduledTime}:00`
         : null;
 
+      const items = await buildOrderItems();
+
       const response = await fetch('http://localhost/api/orders.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -104,11 +155,7 @@ export default function PaymentPage() {
           customer_id: user!.id,
           order_type: checkoutOptions?.orderType ?? 'Online',
           scheduled_for: scheduledFor,
-          items: cart.map(item => ({
-            product_id: Number(item.dbId ?? item.id ?? 0),
-            quantity: item.cartQty,
-            amount: `${item.cartQty}x ${item.grams || item.name}`,
-          })),
+          items,
         }),
       });
 
@@ -120,7 +167,7 @@ export default function PaymentPage() {
       const earned = Number(data.points_earned ?? 0);
       setPointsEarned(earned);
 
-      // Keep the frontend user card in sync with the backend result.
+      // Keep the same logged-in account synced after payment succeeds.
       const newTotal = (user!.loyalty_points ?? 0) + earned;
       updateUser({ loyalty_points: newTotal });
 
@@ -253,7 +300,7 @@ export default function PaymentPage() {
                 </button>
 
                 <p className="text-white/50 text-xs text-center font-bold mt-4">
-                  🔒 Secure checkout — your card details are never stored
+                  🔒 Secure checkout, your card details are never stored
                 </p>
               </div>
             </div>
@@ -269,7 +316,7 @@ export default function PaymentPage() {
                         <div>
                           <p className="font-black text-black text-sm">{item.name}</p>
                           <p className="text-xs text-gray-500 font-bold">
-                            {(item as any).producer || 'Local Producer'} × {item.cartQty}
+                            {item.producer || 'Local Producer'} × {item.cartQty}
                           </p>
                         </div>
                         <div className="text-right shrink-0 ml-2">

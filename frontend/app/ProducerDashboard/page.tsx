@@ -768,6 +768,13 @@ function ProducerDashboardContent() {
             Customer Dashboard
           </Link>
 
+          <Link
+            href="/Settings"
+            className="bg-white text-black border-[3px] border-black rounded-full px-6 py-2 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.2)] hover:bg-[#ffef9a] transition-all active:scale-95"
+          >
+            Settings
+          </Link>
+
           <button
             onClick={() => { logout(); router.replace('/AuthPage'); }}
             className="bg-[#ff5e3a] text-black border-[3px] border-black rounded-full px-6 py-2 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.2)] hover:bg-white transition-all active:scale-95"
@@ -967,9 +974,9 @@ function NavButton({ children, href }: { children: React.ReactNode; href: string
 // --- Wavy Footer contians social media links, buttons/links to product detial and legal & regulatory page(also contains images) ---
 function Footer() {
   return (
-    <footer className="relative bg-[#a5b467] pt-20 pb-12 px-10 mt-20 overflow-visible">
-      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[58%] pointer-events-none">
-        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-20 text-[#a5b467] fill-current transform scale-y-105 origin-top">
+    <footer className="relative bg-[#a5b467] pt-24 pb-12 px-10 mt-16 overflow-visible">
+      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[60%] pointer-events-none">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-24 text-[#a5b467] fill-current transform scale-y-105 origin-top">
           <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" transform="scale(1, -1) translate(0, -120)" />
         </svg>
       </div>
@@ -979,7 +986,7 @@ function Footer() {
             <div className="relative w-40 h-40 shrink-0"><Image src="/flyman.png" alt="Butterflies" fill className="object-contain" unoptimized /></div>
             <div className="flex flex-row items-center gap-6 mb-8">
               <Link href="/legal" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Legal & Regulatory</Link>
-              <Link href="/products" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Product Detail Pages</Link>
+              <Link href="/shop-page" className="px-8 py-3 bg-black text-white text-2xl font-black rounded-full border-2 border-black hover:bg-white hover:text-black transition-all whitespace-nowrap shadow-md">Product Detail Pages</Link>
             </div>
           </div>
           <div className="flex items-center gap-6 relative shrink-0">

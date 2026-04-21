@@ -34,6 +34,15 @@ const AuthContext = createContext<AuthContextType>({
   login: () => {}, logout: () => {}, updateUser: () => {},
 });
 
+// Keeps the stored account object predictable across both dashboards.
+// If a display name is missing, we safely fall back to the login username.
+function normalizeUser(userData: User): User {
+  return {
+    ...userData,
+    name: userData.name?.trim() || userData.username,
+  };
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user,    setUser]    = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('glh_user');
-      if (saved) setUser(JSON.parse(saved));
+      if (saved) setUser(normalizeUser(JSON.parse(saved)));
     } catch {
       localStorage.removeItem('glh_user');
     } finally {
@@ -54,8 +63,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = (userData: User) => {
-    setUser(userData);
-    localStorage.setItem('glh_user', JSON.stringify(userData));
+    const normalized = normalizeUser(userData);
+    setUser(normalized);
+    localStorage.setItem('glh_user', JSON.stringify(normalized));
   };
 
   const logout = () => {
@@ -69,7 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUser = (updates: Partial<User>) => {
     setUser(prev => {
       if (!prev) return prev;
-      const updated = { ...prev, ...updates };
+      const updated = normalizeUser({ ...prev, ...updates } as User);
       localStorage.setItem('glh_user', JSON.stringify(updated));
       return updated;
     });
