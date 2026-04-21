@@ -17,7 +17,7 @@ export type CartItem = Product & { cartQty: number };
 
 type CartContextType = {
   cart:           CartItem[];
-  addToCart:      (product: Product) => void;
+  addToCart:      (product: Product, quantity?: number) => void;
   removeFromCart: (id: string) => void;
   updateQty:      (id: string, qty: number) => void;
   clearCart:      () => void;
@@ -30,18 +30,29 @@ const CartContext = createContext<CartContextType>({
   updateQty: () => {}, clearCart: () => {}, itemCount: 0, total: 0,
 });
 
+// Keeps requested basket quantity inside the actual stock ceiling.
+// This protects the UI layer before the backend does its own final check.
+function clampQty(requested: number, stock: number) {
+  if (stock <= 0) return 0;
+  return Math.min(Math.max(requested, 0), stock);
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
 
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, quantity = 1) => {
     setCart(prev => {
+      const safeQuantity = clampQty(quantity, product.quantity);
+      if (safeQuantity <= 0) return prev;
+
       const existing = prev.find(item => item.id === product.id);
       if (existing) {
+        const nextQty = clampQty(existing.cartQty + safeQuantity, existing.quantity);
         return prev.map(item =>
-          item.id === product.id ? { ...item, cartQty: item.cartQty + 1 } : item
+          item.id === product.id ? { ...item, cartQty: nextQty } : item
         );
       }
-      return [...prev, { ...product, cartQty: 1 }];
+      return [...prev, { ...product, cartQty: safeQuantity }];
     });
   };
 
@@ -50,7 +61,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Sets exact quantity. Calling with qty ≤ 0 removes the item.
   const updateQty = (id: string, qty: number) => {
     if (qty <= 0) { removeFromCart(id); return; }
-    setCart(prev => prev.map(item => item.id === id ? { ...item, cartQty: qty } : item));
+    setCart(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      return { ...item, cartQty: clampQty(qty, item.quantity) };
+    }));
   };
 
   // ⚠ Must be called after a successful payment — empties the basket

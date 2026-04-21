@@ -26,6 +26,9 @@ export type Product = {
   status: string;
   cost: string;
   lowStockThreshold: number;
+  producer?: string;
+  amount?: string;
+  points?: number;
 };
 
 const TABS = [
@@ -38,6 +41,7 @@ const TABS = [
 const CATEGORIES = ["Vegetable", "Fresh Food", "Bakery", "Fruit", "Meat", "Special Offers"];
 
 const API = "http://localhost/api";
+const AUTO_SYNC_MS = 15000;
 
 
 function saveProducts(products: Product[]) {
@@ -130,7 +134,11 @@ function AddProductModal({ onAdd, onClose }: { onAdd: (p: Product) => void; onCl
   };
 
   const submit = async () => {
-    if (!form.name.trim() || !form.price.trim()) { setError("Name and price are required."); return; }
+    if (!form.name.trim() || !form.price.trim()) {
+      setError("Name and price are required.");
+      return;
+    }
+
     setSaving(true);
     setError("");
 
@@ -145,7 +153,7 @@ function AddProductModal({ onAdd, onClose }: { onAdd: (p: Product) => void; onCl
       pricePerKg: form.pricePerKg,
       grams: form.grams || undefined,
       image: form.image,
-      quantity: parseInt(form.quantity) || 50,
+      quantity: Math.max(0, parseInt(form.quantity) || 0),
       active: true,
       dateSent: today(),
       dateReceived: today(),
@@ -154,9 +162,14 @@ function AddProductModal({ onAdd, onClose }: { onAdd: (p: Product) => void; onCl
       status: "Delivered",
       cost: form.cost || form.price,
       lowStockThreshold: parseInt(form.lowStockThreshold) || 20,
+      producer: user?.username ?? "Local Producer",
+      amount: form.grams || "1 Unit",
+      points: 0,
     };
 
-    // ── Push to backend database ──────────────────────────────────────────
+    // Save to the real database first.
+    // If the database write fails, we now KEEP the modal open and show the error,
+    // instead of pretending the product exists locally.
     try {
       const res  = await fetch(`${API}/products.php`, {
         method:  "POST",
@@ -170,9 +183,7 @@ function AddProductModal({ onAdd, onClose }: { onAdd: (p: Product) => void; onCl
           price:             newProduct.price,
           pricePerKg:        newProduct.pricePerKg,
           grams:             newProduct.grams ?? "",
-          amount:            newProduct.grams ?? "1 Unit",
-          cost:              parseFloat(form.price.replace(/[^0-9.]/g, "")),
-          points:            15,
+          amount:            newProduct.amount,
           quantity:          newProduct.quantity,
           expiryDate:        form.expiryDate,
           image:             newProduct.image,
@@ -180,66 +191,73 @@ function AddProductModal({ onAdd, onClose }: { onAdd: (p: Product) => void; onCl
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        newProduct.dbId = data.id;
-      }
-    } catch {
-      // Backend unreachable — product still saved to localStorage for offline use
-    }
 
-    onAdd(newProduct);
-    onClose();
-    setSaving(false);
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Product could not be saved to the database.");
+      }
+
+      newProduct.dbId = Number(data.id);
+      newProduct.id = String(data.id);
+      newProduct.points = Number(data.points ?? 0);
+
+      onAdd(newProduct);
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || "Could not save product to database. Check XAMPP.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const inputClass = "w-full px-3 py-2 border-2 border-black rounded-xl text-sm font-semibold outline-none font-sans";
+  const labelClass = "block font-black text-sm mb-1 text-black";
+  const inputClass = "w-full px-3 py-2 border-2 border-black rounded-xl text-sm font-semibold font-sans text-black bg-white placeholder:text-gray-500 outline-none focus:ring-2 focus:ring-[#4c8435]/35 focus:border-black";
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-5">
-      <div className="bg-white rounded-[28px] border-4 border-black p-8 max-w-lg w-full shadow-[8px_8px_0px_rgba(0,0,0,0.2)] max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/55 p-5">
+      <div className="bg-[#fffdf7] rounded-[28px] border-4 border-black p-8 max-w-lg w-full shadow-[8px_8px_0px_rgba(0,0,0,0.2)] max-h-[90vh] overflow-y-auto">
         <h2 className="font-black text-2xl mb-5 text-black">Add New Product to Shop</h2>
-        {error && <p className="text-red-600 font-bold text-sm mb-3">{error}</p>}
+        {error && <p className="text-red-700 font-bold text-sm mb-3">{error}</p>}
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
-            <label className="block font-black text-sm mb-1">Product Name *</label>
+            <label className={labelClass}>Product Name *</label>
             <input name="name" value={form.name} onChange={handle} placeholder="e.g. Organic Apples" className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Category</label>
+            <label className={labelClass}>Category</label>
             <select name="category" value={form.category} onChange={handle} className={inputClass}>
               {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Sale Price * (e.g. 1.20)</label>
+            <label className={labelClass}>Sale Price * (e.g. 1.20)</label>
             <input name="price" value={form.price} onChange={handle} placeholder="e.g. 1.20" className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Price per kg</label>
+            <label className={labelClass}>Price per kg</label>
             <input name="pricePerKg" value={form.pricePerKg} onChange={handle} placeholder="e.g. £2.40/kg" className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Grams / Unit</label>
+            <label className={labelClass}>Grams / Unit</label>
             <input name="grams" value={form.grams} onChange={handle} placeholder="e.g. 500g" className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Initial Stock Quantity</label>
+            <label className={labelClass}>Initial Stock Quantity</label>
             <input name="quantity" type="number" value={form.quantity} onChange={handle} className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Low Stock Alert At</label>
+            <label className={labelClass}>Low Stock Alert At</label>
             <input name="lowStockThreshold" type="number" value={form.lowStockThreshold} onChange={handle} className={inputClass} />
           </div>
           <div>
-            <label className="block font-black text-sm mb-1">Expiry Date</label>
+            <label className={labelClass}>Expiry Date</label>
             <input name="expiryDate" type="date" value={form.expiryDate} onChange={handle} className={inputClass} />
           </div>
           <div className="col-span-2">
-            <label className="block font-black text-sm mb-1">Description</label>
+            <label className={labelClass}>Description</label>
             <input name="description" value={form.description} onChange={handle} placeholder="Short product description" className={inputClass} />
           </div>
           <div className="col-span-2">
-            <label className="block font-black text-sm mb-1">Image URL (optional)</label>
+            <label className={labelClass}>Image URL (optional)</label>
             <input name="image" value={form.image} onChange={handle} placeholder="https://..." className={inputClass} />
           </div>
         </div>
@@ -474,6 +492,103 @@ function OrderFulfilmentTab({ producerId }: { producerId: number }) {
   );
 }
 
+function ProducerRequestInbox({ producerId }: { producerId: number }) {
+  const [requests, setRequests] = useState<any[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(true);
+  const [requestError, setRequestError] = useState('');
+
+  useEffect(() => {
+    if (!producerId) return;
+    fetch(`http://localhost/api/product_requests.php?producer_id=${producerId}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) setRequests(data.requests ?? []);
+        else setRequestError('Could not load product requests.');
+      })
+      .catch(() => setRequestError('Could not connect to server. Check XAMPP.'))
+      .finally(() => setLoadingRequests(false));
+  }, [producerId]);
+
+  const updateRequestStatus = async (id: number, status: 'accepted' | 'declined' | 'fulfilled') => {
+    try {
+      const res = await fetch('http://localhost/api/product_requests.php', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRequests(prev => prev.map(request => request.id === id ? { ...request, status } : request));
+      } else {
+        alert(data.message || 'Could not update request status.');
+      }
+    } catch {
+      alert('Could not connect to server.');
+    }
+  };
+
+  if (loadingRequests) {
+    return <div className="py-12 text-center text-black font-black text-xl">Loading product requests…</div>;
+  }
+
+  if (requestError) {
+    return <div className="py-12 text-center text-red-700 font-black text-xl">{requestError}</div>;
+  }
+
+  if (requests.length === 0) {
+    return <div className="py-12 text-center text-gray-400 font-black text-lg">No product requests from admin yet.</div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {requests.map((request) => (
+        <div key={request.id} className="bg-[#fffdf7] border-[2.5px] border-black rounded-2xl px-5 py-4 shadow-[4px_4px_0px_rgba(0,0,0,0.12)]">
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+            <div>
+              <p className="font-black text-xl text-black">{request.item_name}</p>
+              <p className="text-sm font-bold text-black/60 mt-1">
+                Requested on {new Date(request.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+              {request.request_note ? (
+                <p className="font-bold text-black mt-3">{request.request_note}</p>
+              ) : (
+                <p className="font-bold text-black/50 mt-3 italic">No extra note added.</p>
+              )}
+            </div>
+            <span className="inline-block self-start px-4 py-2 rounded-full border-2 border-black bg-[#ffef9a] text-black font-black text-sm uppercase">
+              {request.status}
+            </span>
+          </div>
+
+          <div className="flex gap-3 flex-wrap mt-4">
+            <button
+              onClick={() => updateRequestStatus(request.id, 'accepted')}
+              disabled={request.status === 'accepted' || request.status === 'fulfilled'}
+              className="bg-green-400 text-black border-2 border-black rounded-full px-5 py-2 font-black text-sm hover:bg-green-300 transition-all active:scale-95 disabled:opacity-50"
+            >
+              Accept
+            </button>
+            <button
+              onClick={() => updateRequestStatus(request.id, 'declined')}
+              disabled={request.status === 'declined' || request.status === 'fulfilled'}
+              className="bg-red-400 text-black border-2 border-black rounded-full px-5 py-2 font-black text-sm hover:bg-red-300 transition-all active:scale-95 disabled:opacity-50"
+            >
+              Decline
+            </button>
+            <button
+              onClick={() => updateRequestStatus(request.id, 'fulfilled')}
+              disabled={request.status !== 'accepted'}
+              className="bg-[#5da9e9] text-black border-2 border-black rounded-full px-5 py-2 font-black text-sm hover:bg-white transition-all active:scale-95 disabled:opacity-50"
+            >
+              Mark Fulfilled
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Producer Dashboard Content ─────────────────────────────────────────────
 function ProducerDashboardContent() {
   const { user, logout } = useAuth();
@@ -483,6 +598,7 @@ function ProducerDashboardContent() {
   const [showModal,  setShowModal]  = useState(false);
   const [syncing,    setSyncing]    = useState(false);
   const [syncMsg,    setSyncMsg]    = useState("");
+  const [addToast,   setAddToast]   = useState("");
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -495,13 +611,21 @@ function ProducerDashboardContent() {
   // Persist to localStorage + broadcast to shop page whenever products change
   useEffect(() => { saveProducts(products); }, [products]);
 
-  // ── Sync from database ──────────────────────────────────────────────────
-  const syncFromDB = async () => {
+  useEffect(() => {
+    if (!addToast) return;
+    const timer = setTimeout(() => setAddToast(""), 2600);
+    return () => clearTimeout(timer);
+  }, [addToast]);
+
+  // Pull the producer's current truth from the database.
+  // This is used by manual sync, auto-sync, and focus refresh.
+  const syncFromDB = useCallback(async (mode: 'manual' | 'auto' = 'manual') => {
     if (!user?.id) return;
-    setSyncing(true);
-    setSyncMsg("");
+    setSyncing(mode === 'manual');
+    if (mode === 'manual') setSyncMsg("");
+
     try {
-      const res  = await fetch(`${API}/products.php?producer_id=${user.id}`);
+      const res  = await fetch(`${API}/products.php?producer_id=${user.id}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success && Array.isArray(data.products)) {
         const mapped: Product[] = data.products.map((p: any) => ({
@@ -523,27 +647,57 @@ function ProducerDashboardContent() {
           status:            "Delivered",
           cost:              p.price,
           lowStockThreshold: p.low_stock_threshold ?? 20,
+          producer:          p.producer ?? user?.username ?? "Local Producer",
+          amount:            p.amount ?? p.grams ?? "1 Unit",
+          points:            Number(p.points ?? 0),
         }));
         setProducts(mapped);
-        setSyncMsg(`✅ Synced ${mapped.length} products from database.`);
+        setSyncMsg(mode === 'manual'
+          ? `✅ Synced ${mapped.length} products from database.`
+          : `✅ Auto-synced ${mapped.length} products.`);
       }
     } catch {
-      setSyncMsg("❌ Could not reach database. Check XAMPP.");
+      if (mode === 'manual') {
+        setSyncMsg("❌ Could not reach database. Check XAMPP.");
+      }
     } finally {
       setSyncing(false);
     }
-  };
+  }, [user?.id, user?.username]);
+
+  // First refresh on page load so the producer sees database truth, not stale cache.
+  useEffect(() => {
+    if (!user?.id) return;
+    syncFromDB('auto');
+  }, [user?.id, syncFromDB]);
+
+  // Keep the producer dashboard in sync with the database automatically.
+  useEffect(() => {
+    if (!user?.id) return;
+    const interval = window.setInterval(() => {
+      syncFromDB('auto');
+    }, AUTO_SYNC_MS);
+    return () => window.clearInterval(interval);
+  }, [user?.id, syncFromDB]);
+
+  // Refresh when the tab regains focus, so producers see changes made elsewhere.
+  useEffect(() => {
+    const onFocus = () => {
+      if (user?.id) syncFromDB('auto');
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [user?.id, syncFromDB]);
 
   const handleAdd = (id: string) => {
     setProducts(prev => {
       const updated = prev.map(p => p.id === id ? { ...p, quantity: p.quantity + 1 } : p);
-      // Sync new quantity to DB — use updated array so the correct new value is sent
       const product = updated.find(p => p.id === id);
-      if (product?.dbId) {
+      if (product?.dbId && user?.id) {
         fetch(`${API}/products.php`, {
           method:  "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: product.dbId, quantity: product.quantity }),
+          body: JSON.stringify({ id: product.dbId, producer_id: user.id, quantity: product.quantity }),
         }).catch(() => {});
       }
       return updated;
@@ -553,8 +707,8 @@ function ProducerDashboardContent() {
   const handleRemove = (id: string) => {
     if (!window.confirm("Remove this product from your inventory and the shop?")) return;
     const product = products.find(p => p.id === id);
-    if (product?.dbId) {
-      fetch(`${API}/products.php?id=${product.dbId}`, { method: "DELETE" }).catch(() => {});
+    if (product?.dbId && user?.id) {
+      fetch(`${API}/products.php?id=${product.dbId}&producer_id=${user.id}`, { method: "DELETE" }).catch(() => {});
     }
     setProducts(prev => prev.filter(p => p.id !== id));
   };
@@ -563,43 +717,68 @@ function ProducerDashboardContent() {
     setProducts(prev => {
       const updated = prev.map(p => p.id === id ? { ...p, active: !p.active } : p);
       const product = updated.find(p => p.id === id);
-      if (product?.dbId) {
+      if (product?.dbId && user?.id) {
         fetch(`${API}/products.php`, {
           method:  "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: product.dbId, active: product.active }),
+          body: JSON.stringify({ id: product.dbId, producer_id: user.id, active: product.active }),
         }).catch(() => {});
       }
       return updated;
     });
   };
 
-  const handleAddProduct = (newProduct: Product) => setProducts(prev => [...prev, newProduct]);
+  const handleAddProduct = (newProduct: Product) => {
+    setProducts(prev => [...prev, newProduct]);
+    setAddToast(`${newProduct.name} added to shop.`);
+  };
 
   const lowStockCount = products.filter(p => p.quantity <= p.lowStockThreshold).length;
 
   return (
     <>
+      {addToast && (
+        <div className="fixed right-5 top-28 z-[260] max-w-sm rounded-2xl border-[3px] border-black bg-[#ffef9a] px-5 py-4 text-black shadow-[6px_6px_0px_rgba(0,0,0,0.22)]">
+          <p className="font-black text-base">✅ {addToast}</p>
+        </div>
+      )}
+
       {/* Blue welcome strip */}
-      <div className="bg-[#6bbdd4] px-6 py-5 flex items-center justify-between">
-        <h2 className="font-black text-2xl text-black">
-          Welcome {user?.username ? `[${user.username}]` : "[Producer]"}
-        </h2>
-        {lowStockCount > 0 && (
-          <div className="bg-red-600 text-white border-4 border-black rounded-full px-6 py-2 font-black text-base animate-pulse">
-            ⚠ {lowStockCount} item{lowStockCount > 1 ? "s" : ""} low on stock!
-          </div>
-        )}
-        <button
-          onClick={() => { logout(); router.replace('/AuthPage'); }}
-          className="bg-[#ff5e3a] text-black border-[3px] border-black rounded-full px-6 py-2 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.2)] hover:bg-white transition-all active:scale-95"
-        >
-          Log Out
-        </button>
+      <div className="bg-[#6bbdd4] px-6 py-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 className="font-black text-2xl text-black">
+            Welcome {user?.username ? `[${user.username}]` : "[Producer]"}
+          </h2>
+          <p className="font-bold text-sm text-black/70 mt-1">
+            Auto-sync refreshes your inventory from the database every 15 seconds.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {lowStockCount > 0 && (
+            <div className="bg-red-600 text-white border-4 border-black rounded-full px-6 py-2 font-black text-base animate-pulse">
+              ⚠ {lowStockCount} item{lowStockCount > 1 ? "s" : ""} low on stock!
+            </div>
+          )}
+
+          <Link
+            href="/CustomerDashboard"
+            className="bg-[#ffef9a] text-black border-[3px] border-black rounded-full px-6 py-2 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.2)] hover:bg-white transition-all active:scale-95"
+          >
+            Customer Dashboard
+          </Link>
+
+          <button
+            onClick={() => { logout(); router.replace('/AuthPage'); }}
+            className="bg-[#ff5e3a] text-black border-[3px] border-black rounded-full px-6 py-2 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.2)] hover:bg-white transition-all active:scale-95"
+          >
+            Log Out
+          </button>
+        </div>
       </div>
 
-      {/* Green content area */}
-      <div className="bg-[#7aaa3a] px-4 pt-5 pb-10">
+      {/* Extra bottom padding prevents the footer wave from covering the Live Stock area. */}
+      <div className="bg-[#7aaa3a] px-4 pt-5 pb-40">
         <h1 className="font-black text-4xl text-black underline decoration-[3px] mb-3">Producer Dashboard</h1>
 
         {/* Tab pills */}
@@ -663,6 +842,13 @@ function ProducerDashboardContent() {
             <div className="bg-white rounded-3xl border-[2.5px] border-black p-4 overflow-hidden">
               <OrderFulfilmentTab producerId={user?.id ?? 0} />
             </div>
+
+            <h2 className="font-black text-3xl text-black underline decoration-[3px] mt-8 mb-4">
+              Product Requests from Admin
+            </h2>
+            <div className="bg-white rounded-3xl border-[2.5px] border-black p-4 overflow-hidden">
+              <ProducerRequestInbox producerId={user?.id ?? 0} />
+            </div>
           </>
         )}
 
@@ -681,7 +867,7 @@ function ProducerDashboardContent() {
             </h2>
             <div className="bg-white rounded-3xl border-[2.5px] border-black p-6">
               <p className="font-bold text-sm text-black/60 mb-4">
-                Sync pulls your latest products from the database and updates your inventory panel.
+                Sync pulls your latest products from the database and updates your inventory panel. Auto-sync also runs every 15 seconds and whenever this page regains focus.
               </p>
               <div className="flex gap-3 flex-wrap items-center">
                 <button
@@ -781,9 +967,9 @@ function NavButton({ children, href }: { children: React.ReactNode; href: string
 // --- Wavy Footer contians social media links, buttons/links to product detial and legal & regulatory page(also contains images) ---
 function Footer() {
   return (
-    <footer className="relative bg-[#a5b467] pt-24 pb-12 px-10 mt-auto">
-      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[99%] pointer-events-none">
-        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-36 text-[#a5b467] fill-current transform scale-y-110 origin-top">
+    <footer className="relative bg-[#a5b467] pt-20 pb-12 px-10 mt-20 overflow-visible">
+      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[58%] pointer-events-none">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-20 text-[#a5b467] fill-current transform scale-y-105 origin-top">
           <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" transform="scale(1, -1) translate(0, -120)" />
         </svg>
       </div>

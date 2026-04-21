@@ -32,14 +32,23 @@ export default function ShoppingCartPage() {
   tomorrow.setDate(tomorrow.getDate() + 1);
   const minDate = tomorrow.toISOString().split('T')[0];
 
-  // Total loyalty points for the whole basket (Issue #21)
-  const totalPoints = cart.reduce(
-    (sum, item) => sum + ((item as any).points ?? 10) * item.cartQty, 0
-  );
+  // Loyalty now follows a simple purchase-total rule instead of per-item guesses.
+  const totalPoints = Math.floor(total / 10) * 10;
 
   // Routes to /payment — payment page handles order submission, points, and clearCart
   const handleContinue = () => {
     if (!user) { router.push('/AuthPage'); return; }
+
+    if (orderType !== 'Online' && (!scheduledDate || !scheduledTime)) {
+      return;
+    }
+
+    sessionStorage.setItem('glh_checkout_options', JSON.stringify({
+      orderType,
+      scheduledDate,
+      scheduledTime,
+    }));
+
     router.push('/payment');
   };
 
@@ -71,8 +80,8 @@ export default function ShoppingCartPage() {
           {/* ── Cart item rows ──────────────────────────────────────────── */}
           <div className="space-y-4 mb-8">
             {cart.map((item) => {
-              const linePoints = ((item as any).points ?? 10) * item.cartQty;
               const lineTotal  = parseFloat(item.price.replace(/[^0-9.]/g, '')) * item.cartQty;
+              const atMaxStock = item.cartQty >= item.quantity;
 
               return (
                 <div key={item.id} className="bg-white border-4 border-black rounded-3xl p-5 flex flex-col sm:flex-row items-center gap-4 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
@@ -91,9 +100,8 @@ export default function ShoppingCartPage() {
                     <p className="font-black text-black text-xl truncate">{item.name}</p>
                     <p className="font-bold text-black/60 text-sm">{(item as any).producer || 'Local Producer'}</p>
                     <p className="font-bold text-[#4c8435] text-lg mt-1">{item.price} each</p>
-                    <p className="text-xs text-[#e8530d] font-black mt-0.5 flex items-center gap-1">
-                      <StarIcon className="w-3 h-3" />
-                      +{(item as any).points ?? 10} pts per item
+                    <p className="text-xs text-black/60 font-black mt-0.5">
+                      Stock available: {item.quantity}
                     </p>
                   </div>
 
@@ -101,14 +109,14 @@ export default function ShoppingCartPage() {
                   <div className="flex items-center gap-3">
                     <button onClick={() => updateQty(item.id, item.cartQty - 1)} className="w-9 h-9 rounded-full bg-[#ff5e3a] border-2 border-black font-black text-white flex items-center justify-center hover:brightness-110 text-xl">−</button>
                     <span className="font-black text-black text-xl w-8 text-center">{item.cartQty}</span>
-                    <button onClick={() => updateQty(item.id, item.cartQty + 1)} className="w-9 h-9 rounded-full bg-[#4c8435] border-2 border-black font-black text-white flex items-center justify-center hover:brightness-110 text-xl">+</button>
+                    <button onClick={() => updateQty(item.id, item.cartQty + 1)} disabled={atMaxStock} className="w-9 h-9 rounded-full bg-[#4c8435] border-2 border-black font-black text-white flex items-center justify-center hover:brightness-110 text-xl disabled:opacity-40 disabled:cursor-not-allowed">+</button>
                   </div>
 
-                  {/* Line total + line points (Issue #21) */}
+                  {/* Line total */}
                   <div className="text-right shrink-0">
                     <p className="font-black text-black text-xl">£{lineTotal.toFixed(2)}</p>
-                    <p className="text-xs text-[#e8530d] font-black flex items-center justify-end gap-1">
-                      <StarIcon className="w-3 h-3" />+{linePoints} pts
+                    <p className="text-xs text-black/60 font-black flex items-center justify-end gap-1">
+                      {atMaxStock ? 'Max stock reached' : 'Adjust quantity'}
                     </p>
                   </div>
 
@@ -169,6 +177,7 @@ export default function ShoppingCartPage() {
                 <div>
                   <p className="text-black font-black text-sm uppercase tracking-wide">Points you'll earn</p>
                   <p className="text-black font-black text-3xl">+{totalPoints} pts</p>
+                  <p className="text-black/70 font-bold text-xs mt-1">10 points for every full £10 spent</p>
                 </div>
               </div>
             </div>
@@ -178,10 +187,16 @@ export default function ShoppingCartPage() {
                 Clear Basket
               </button>
               {/* Routes to /payment — payment page handles order + points + cart clear */}
-              <button onClick={handleContinue} className="flex-1 bg-[#ffb238] border-4 border-black py-4 rounded-full font-black text-xl text-black hover:bg-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:scale-95">
+              <button onClick={handleContinue} disabled={orderType !== 'Online' && (!scheduledDate || !scheduledTime)} className="flex-1 bg-[#ffb238] border-4 border-black py-4 rounded-full font-black text-xl text-black hover:bg-white transition-all shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
                 {user ? 'Continue to Payment →' : 'Log in to Order'}
               </button>
             </div>
+
+            {orderType !== 'Online' && (!scheduledDate || !scheduledTime) && (
+              <p className="text-white font-bold text-center mt-4 text-sm">
+                Choose both a date and a time slot before continuing.
+              </p>
+            )}
 
             {!user && (
               <p className="text-white font-bold text-center mt-4 text-sm">

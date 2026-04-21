@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS `products` (
   `grams`               VARCHAR(30)             DEFAULT NULL,  -- e.g. "500g"
   `amount`              VARCHAR(50)    NOT NULL DEFAULT '1 Unit',
   `cost`                DECIMAL(10,2)  NOT NULL DEFAULT 0.00,  -- numeric cost for calculations
-  `points`              INT            NOT NULL DEFAULT 15,
+  `points`              INT            NOT NULL DEFAULT 0,     -- optional product metadata; checkout points are calculated from basket total
   `quantity`            INT            NOT NULL DEFAULT 0,
   `low_stock_threshold` INT            NOT NULL DEFAULT 20,
   `expiry_date`         DATE                    DEFAULT NULL,
@@ -82,8 +82,23 @@ CREATE TABLE IF NOT EXISTS `producer_requests` (
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- ── product_requests ────────────────────────────────────────────────────────
+-- Admin can request specific products from approved producers.
+CREATE TABLE IF NOT EXISTS `product_requests` (
+  `id`           INT NOT NULL AUTO_INCREMENT,
+  `producer_id`  INT NOT NULL,
+  `admin_id`     INT DEFAULT NULL,
+  `item_name`    VARCHAR(200) NOT NULL,
+  `request_note` TEXT DEFAULT NULL,
+  `status`       ENUM('requested','accepted','declined','fulfilled') NOT NULL DEFAULT 'requested',
+  `created_at`   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  FOREIGN KEY (`producer_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`admin_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
 -- ─────────────────────────────────────────────────────────────────────────────
--- Sample admin account (password: admin123 — change immediately in production)
+-- Sample admin account (password: password — change immediately in production)
 -- ─────────────────────────────────────────────────────────────────────────────
 INSERT IGNORE INTO `users` (name, surname, username, email, password, role)
 VALUES (

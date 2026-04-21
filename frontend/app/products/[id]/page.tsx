@@ -60,7 +60,7 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    for (let i = 0; i < qty; i++) addToCart(product);
+    addToCart(product, qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
   };
@@ -141,7 +141,7 @@ export default function ProductDetailPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
                   { icon: <ScaleIcon className="w-5 h-5" />, label: "Weight",  value: product.grams || "—" },
-                  { icon: <TagIcon   className="w-5 h-5" />, label: "Points",  value: `+${(product as any).points ?? 10}` },
+                  { icon: <TagIcon   className="w-5 h-5" />, label: "Loyalty", value: "10 pts / £10" },
                   { icon: <CubeIcon  className="w-5 h-5" />, label: "Stock",   value: product.quantity },
                   { icon: <ClockIcon className="w-5 h-5" />, label: "Expires", value: product.expiryDate || "N/A" },
                 ].map(({ icon, label, value }) => (
@@ -156,7 +156,7 @@ export default function ProductDetailPage() {
                 <div className="flex items-center gap-3">
                   <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-10 rounded-full bg-[#e8530d] border-2 border-black font-black text-xl text-white flex items-center justify-center hover:brightness-110">−</button>
                   <span className="font-black text-2xl text-black w-8 text-center">{qty}</span>
-                  <button onClick={() => setQty(q => q + 1)} className="w-10 h-10 rounded-full bg-[#e8530d] border-2 border-black font-black text-xl text-white flex items-center justify-center hover:brightness-110">+</button>
+                  <button onClick={() => setQty(q => Math.min(product.quantity, q + 1))} disabled={qty >= product.quantity} className="w-10 h-10 rounded-full bg-[#e8530d] border-2 border-black font-black text-xl text-white flex items-center justify-center hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed">+</button>
                 </div>
                 <button
                   onClick={handleAddToCart}
@@ -192,13 +192,13 @@ export default function ProductDetailPage() {
                 ))}
               </div>
             </div>
-            <div className="bg-[#d1e2a5] border-4 border-black rounded-3xl p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
-              <h3 className="text-2xl font-black text-black mb-4 underline underline-offset-2">Loyalty & Producer</h3>
-              <div className="mt-4 bg-[#f0c030] border-2 border-black rounded-2xl p-3 text-center">
-                <StarIcon className="w-6 h-6 text-[#e8530d] mx-auto mb-1" />
-                <p className="font-black text-black text-sm">Buy this item and earn</p>
-                <p className="font-black text-black text-2xl">+{(product as any).points ?? 10} points</p>
-              </div>
+              <div className="bg-[#d1e2a5] border-4 border-black rounded-3xl p-6 shadow-[6px_6px_0px_0px_rgba(0,0,0,1)]">
+                <h3 className="text-2xl font-black text-black mb-4 underline underline-offset-2">Loyalty & Producer</h3>
+                <div className="mt-4 bg-[#f0c030] border-2 border-black rounded-2xl p-3 text-center">
+                  <StarIcon className="w-6 h-6 text-[#e8530d] mx-auto mb-1" />
+                <p className="font-black text-black text-sm">Loyalty rule</p>
+                <p className="font-black text-black text-2xl">10 points per £10 spent</p>
+                </div>
               <p className="font-bold text-black text-sm mt-2">Producer: {(product as any).producer || "Local Producer"}</p>
             </div>
           </div>

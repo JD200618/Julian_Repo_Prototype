@@ -106,11 +106,13 @@ function NavButton({ children, href }: { children: React.ReactNode; href: string
 // ─── Footer ───────────────────────────────────────────────────────────────────
 export function Footer() {
   return (
-    <footer className="relative bg-[#a5b467] pt-24 pb-12 px-10 mt-auto">
+    <footer className="relative bg-[#a5b467] pt-20 pb-12 px-10 mt-20 overflow-visible">
 
-      {/* Upward wave from footer background */}
-      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[99%] pointer-events-none">
-        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-36 text-[#a5b467] fill-current transform scale-y-110 origin-top">
+      {/* Footer overlap fix:
+          the wave still decorates the join between page and footer,
+          but it now sits lower so it stops covering the last content rows. */}
+      <div className="absolute top-0 left-0 w-full overflow-hidden leading-[0] -translate-y-[58%] pointer-events-none">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none" className="relative block w-full h-20 text-[#a5b467] fill-current transform scale-y-105 origin-top">
           <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" transform="scale(1, -1) translate(0, -120)" />
         </svg>
       </div>

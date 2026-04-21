@@ -17,7 +17,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 // ── GET: fetch all pending requests ─────────────────────────────────────────
 if ($method === 'GET') {
     $stmt = $conn->prepare(
-        "SELECT pr.*, u.username
+        "SELECT pr.*, u.username, u.email
          FROM producer_requests pr
          JOIN users u ON pr.user_id = u.id
          WHERE pr.status = 'pending'

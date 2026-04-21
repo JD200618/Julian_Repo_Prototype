@@ -12,16 +12,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit();
 
 require_once 'db.php';
 
+// Converts a numeric cost into the loyalty rule Architect asked for:
+// every full £10 spent earns 10 points.
+function points_from_cost(float $cost): int {
+    return max(0, (int) floor($cost / 10) * 10);
+}
+
 // ── GET — fetch all active products (for the shop page) ───────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    // Specific product fetch for detail pages or targeted refreshes.
+    if (isset($_GET['id'])) {
+        $id = intval($_GET['id']);
+        $stmt = $pdo->prepare('SELECT * FROM products WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        echo json_encode([
+            'success' => (bool) $row,
+            'product' => $row ?: null,
+            'message' => $row ? null : 'Product not found.',
+        ]);
+        exit();
+    }
+
     // If producer_id is provided, return only that producer's products
     if (isset($_GET['producer_id'])) {
         $pid  = intval($_GET['producer_id']);
         $stmt = $pdo->prepare('SELECT * FROM products WHERE producer_id = :pid ORDER BY id DESC');
         $stmt->execute([':pid' => $pid]);
     } else {
-        // Public shop: return all active products
-        $stmt = $pdo->query('SELECT * FROM products WHERE active = 1 ORDER BY id DESC');
+        // Public shop: only return products that are active AND actually in stock.
+        // This stops the shop from advertising items that are already unavailable.
+        $stmt = $pdo->query('SELECT * FROM products WHERE active = 1 AND quantity > 0 ORDER BY id DESC');
     }
 
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -43,14 +65,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $grams        = trim($body['grams']           ?? '');
     $amount       = trim($body['amount']          ?? '1 Unit');
     $cost         = floatval(preg_replace('/[^0-9.]/', '', $price));
-    $points       = intval($body['points']         ?? 15);
-    $quantity     = intval($body['quantity']       ?? 50);
+    $quantity     = max(0, intval($body['quantity'] ?? 0));
     $expiry_date  = trim($body['expiryDate']       ?? '');
     $image        = trim($body['image']            ?? '');
-    $low_stock    = intval($body['lowStockThreshold'] ?? 20);
+    $low_stock    = max(0, intval($body['lowStockThreshold'] ?? 20));
+    $points       = points_from_cost($cost);
 
-    if (!$name || $cost <= 0) {
-        echo json_encode(['success' => false, 'message' => 'Name and price are required.']);
+    if (!$producer_id || !$name || $cost <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Producer, product name, and valid price are required.']);
+        exit();
+    }
+
+    // Only real producer accounts should be able to create producer products.
+    $producerCheck = $pdo->prepare("SELECT id, username FROM users WHERE id = :id AND role = 'producer' LIMIT 1");
+    $producerCheck->execute([':id' => $producer_id]);
+    $producerRow = $producerCheck->fetch(PDO::FETCH_ASSOC);
+
+    if (!$producerRow) {
+        echo json_encode(['success' => false, 'message' => 'Only approved producers can create products.']);
         exit();
     }
 
@@ -85,6 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'success' => true,
         'message' => 'Product added to shop.',
         'id'      => $pdo->lastInsertId(),
+        'points'  => $points,
     ]);
     exit();
 }
@@ -93,14 +126,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
     $body = json_decode(file_get_contents('php://input'), true);
     $id   = intval($body['id'] ?? 0);
+    $producer_id = intval($body['producer_id'] ?? 0);
 
-    if (!$id) {
-        echo json_encode(['success' => false, 'message' => 'Product ID required.']);
+    if (!$id || !$producer_id) {
+        echo json_encode(['success' => false, 'message' => 'Product ID and producer ID are required.']);
+        exit();
+    }
+
+    $owner = $pdo->prepare('SELECT id FROM products WHERE id = :id AND producer_id = :producer_id LIMIT 1');
+    $owner->execute([':id' => $id, ':producer_id' => $producer_id]);
+    if (!$owner->fetch(PDO::FETCH_ASSOC)) {
+        echo json_encode(['success' => false, 'message' => 'You can only edit your own products.']);
         exit();
     }
 
     if (isset($body['quantity'])) {
-        $qty = intval($body['quantity']);
+        $qty = max(0, intval($body['quantity']));
         $pdo->prepare('UPDATE products SET quantity = :q WHERE id = :id')
             ->execute([':q' => $qty, ':id' => $id]);
     }
@@ -118,13 +159,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'PATCH') {
 // ── DELETE — producer removes their product ───────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'DELETE') {
     $id = intval($_GET['id'] ?? 0);
+    $producer_id = intval($_GET['producer_id'] ?? 0);
 
-    if (!$id) {
-        echo json_encode(['success' => false, 'message' => 'Product ID required.']);
+    if (!$id || !$producer_id) {
+        echo json_encode(['success' => false, 'message' => 'Product ID and producer ID are required.']);
         exit();
     }
 
-    $pdo->prepare('DELETE FROM products WHERE id = :id')->execute([':id' => $id]);
+    $stmt = $pdo->prepare('DELETE FROM products WHERE id = :id AND producer_id = :producer_id');
+    $stmt->execute([':id' => $id, ':producer_id' => $producer_id]);
+
+    if ($stmt->rowCount() === 0) {
+        echo json_encode(['success' => false, 'message' => 'You can only remove your own products.']);
+        exit();
+    }
+
     echo json_encode(['success' => true, 'message' => 'Product removed.']);
     exit();
 }

@@ -8,6 +8,7 @@ import { Navbar, Footer } from "../components/NavbarFooter";
 
 export type Product = {
   id: string;
+  dbId?: number;
   name: string;
   category: string;
   description: string;
@@ -24,6 +25,9 @@ export type Product = {
   status: string;
   cost: string;
   lowStockThreshold: number;
+  producer?: string;
+  amount?: string;
+  points?: number;
 };
 
 const CATEGORIES = ["Special Offers", "Vegetable", "Fresh Food", "Bakery", "Fruit", "Meat"];
@@ -197,7 +201,8 @@ function ProductCard({ product }: { product: Product }) {
 
   const handleAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
-    addToCart(product);
+    if (product.quantity <= 0) return;
+    addToCart(product, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
   };
@@ -233,11 +238,16 @@ function ProductCard({ product }: { product: Product }) {
       <div className="px-2 pb-2 pt-1">
         <button
           onClick={handleAdd}
+          disabled={product.quantity <= 0}
           className={`w-full border-2 border-black rounded-full py-2 font-black text-xl text-black transition-colors ${
-            added ? "bg-[#c0e040]" : "bg-[#f0c030] hover:bg-[#e0b020]"
+            product.quantity <= 0
+              ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+              : added
+              ? "bg-[#c0e040]"
+              : "bg-[#f0c030] hover:bg-[#e0b020]"
           }`}
         >
-          {added ? "✓ Added" : "Add"}
+          {product.quantity <= 0 ? "Out of Stock" : added ? "✓ Added" : "Add"}
         </button>
       </div>
     </div>

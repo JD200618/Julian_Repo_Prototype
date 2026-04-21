@@ -104,6 +104,15 @@ export default function CustomerDashboard() {
           </h1>
 
           <div className="flex items-center gap-4 flex-wrap">
+            {user.role === 'producer' && (
+              <Link
+                href="/ProducerDashboard"
+                className="bg-[#5da9e9] border-4 border-black px-8 py-3 rounded-full font-black text-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-white transition-all"
+              >
+                Producer Dashboard
+              </Link>
+            )}
+
             <Link
               href="/Offers"
               className="bg-[#ffb238] border-4 border-black px-12 py-3 rounded-full font-black text-2xl shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-white transition-all"
